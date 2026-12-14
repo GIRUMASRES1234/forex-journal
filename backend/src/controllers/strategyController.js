@@ -48,6 +48,7 @@ export const getStrategy = async (req, res, next) => {
             [req.user.id]
         );
 
+
         return res.status(200).json({
             success: true,
             count: result.rows.length,

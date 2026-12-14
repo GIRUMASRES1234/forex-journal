@@ -62,7 +62,8 @@ router.delete(
     '/:id',
     tradeIdValidation,
     validateRequest,
-    deleteTrade
+    deleteTrade,
+   
 );
 
 export default router;

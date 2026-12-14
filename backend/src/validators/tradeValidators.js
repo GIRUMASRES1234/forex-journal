@@ -1,6 +1,6 @@
 import {body,param,query,validationResult} from 'express-validator';
 export const createTradeValidation = [
-    body('instrumentID')
+    body('instrumentId')
         .isUUID()
         .withMessage('A valid instrumnet ID is required'),
     body('strategyID')
@@ -8,10 +8,12 @@ export const createTradeValidation = [
         .isUUID()
         .withMessage('A valid strategy ID '),
     body('direction')
-        .isIn(['buy','sell'])
-        .withMessage('Direction must be either "buy" or "sell"'),
+        .trim()
+        .toUpperCase()
+        .isIn(['BUY', 'SELL'])
+        .withMessage('Direction must be either "BUY" or "SELL"'),
     body('timeframe')
-        .isIn(['1M','5M','15M','30M','1H','4H','1D','1W','1M'])
+        .isIn(['M1','M5','M15','M30','H1','H4','D1','W1','M1'])
         .withMessage('INVALID TIMEFRAME'),  
     body('entryPrice')
         .isFloat({gt:0})
@@ -42,7 +44,7 @@ export const createTradeValidation = [
         .matches(/^[A-Z]{3,10}$/),
     body('result')
         .optional()
-        .isIn(['open','win','loss','breakeven']),
+        .isIn(['OPEN','WIN','LOSS','BREAKEVEN']),
     body('profitLoss')
         .optional({nullable:true})
         .isFloat(),
@@ -51,7 +53,10 @@ export const createTradeValidation = [
         .withMessage('A valiid trade date is required'),
     body('tradingSession')
         .optional({nullable:true})
-        .isIn(['asian','european','american','sydney','network','london','newyork']),
+        .trim()
+        .toUpperCase()
+        .isIn(['ASIAN', 'LONDON', 'NEW_YORK', 'SYDNEY', 'OTHER'])
+        .withMessage('Trading session must be ASIAN, LONDON, NEW_YORK, SYDNEY, or OTHER.'),
     body('notes')
         .optional({nullable:true})
         .isString()
@@ -68,10 +73,10 @@ export const getTradeValidation=[
 export const getTradesValidation=[
     query('instrumentId')
     .optional()
-    .isIn(['open','win','loss','breakeven']),
+    .isIn(['OPEN','WIN','LOSS','BREAKEVEN']),
  query('result')
     .optional()
-    .isIn(['open','win','loss','breakeven']),query('instrumnetId')
+    .isIn(['OPEN','WIN','LOSS','BREAKEVEN']),query('instrumentId')
         .optional()
         .isUUID(),
 query('dateForm')

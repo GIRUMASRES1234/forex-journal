@@ -11,21 +11,24 @@ import userRoutes from './routes/userRoutes.js';
 import tradeRoutes from './routes/tradeRoutes.js';
 import strategyRoutes from './routes/strategyRoutes.js';
 
-// Controllers
+// Screenshot controllers
 import {
     uploadTradeScreenshots,
     getTradeScreenshots,
     deleteScreenshot
 } from './controllers/screenshotController.js';
 
-// Middleware
+// Error middleware
 import {
     notFound,
     errorHandler
 } from './middleware/errorMiddleware.js';
 
+// Authentication middleware
 import { authenticateUser } from './middleware/authMiddleware.js';
-import { uploadScreenshot } from './middleware/uploadsMiddleware.js';
+
+// Screenshot upload middleware
+import { uploadScreenshot } from './middleware/uploadMiddleware.js';
 
 // Validators
 import {
@@ -35,13 +38,12 @@ import {
 
 import {
     screenshotIdValidation,
-    validatScreenshotRequest
+    validateScreenshotRequest
 } from './validators/screenshotValidators.js';
 
 dotenv.config();
 
 const app = express();
-
 const PORT = process.env.PORT || 5000;
 
 // ======================================
@@ -49,11 +51,8 @@ const PORT = process.env.PORT || 5000;
 // ======================================
 
 app.use(helmet());
-
 app.use(cors());
-
 app.use(express.json({ limit: '1mb' }));
-
 app.use(express.urlencoded({ extended: true }));
 
 // ======================================
@@ -73,13 +72,9 @@ app.get('/', (req, res) => {
 // ======================================
 
 app.use('/api/health', healthRoutes);
-
 app.use('/api/auth', authRoutes);
-
 app.use('/api/users', userRoutes);
-
 app.use('/api/trades', tradeRoutes);
-
 app.use('/api/strategies', strategyRoutes);
 
 // ======================================
@@ -92,12 +87,7 @@ app.post(
     authenticateUser,
     tradeIdValidation,
     validateRequest,
-    (req, res, next) => {
-        uploadScreenshot(req, res, (error) => {
-            if (error) return next(error);
-            next();
-        });
-    },
+    uploadScreenshot,
     uploadTradeScreenshots
 );
 
@@ -115,17 +105,15 @@ app.delete(
     '/api/screenshots/:id',
     authenticateUser,
     screenshotIdValidation,
-    validatScreenshotRequest,
+    validateScreenshotRequest,
     deleteScreenshot
 );
 
 // ======================================
 // ERROR HANDLING
-// IMPORTANT: KEEP THESE AT THE BOTTOM
 // ======================================
 
 app.use(notFound);
-
 app.use(errorHandler);
 
 // ======================================
@@ -153,10 +141,11 @@ const shutdown = async () => {
         await pool.end();
 
         console.log('Server and database connections closed.');
-
         process.exit(0);
     });
 };
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+
+//module.exports = { calculateLotSize, calculateRiskAmount };
