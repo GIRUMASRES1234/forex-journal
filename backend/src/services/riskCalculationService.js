@@ -19,159 +19,34 @@ const roundDownToStep = (value, step) => {
 // 2. CALCULATE LOT SIZE FROM RISK AMOUNT
 // ==========================================
 
+
 export const calculateLotSize = ({
     riskAmount,
     entryPrice,
     stopLoss,
     direction,
     instrument,
-    accountCurrency
+    accountCurrency,
+    conversionRateToAccount
 }) => {
 
     // Validate required inputs
     if (
         !instrument ||
-        !riskAmount ||
-        !entryPrice ||
-        !stopLoss ||
-        !instrument.contract_size ||
-        !instrument.tick_size ||
-        !instrument.volume_step ||
-        !instrument.min_volume ||
-        !instrument.max_volume
-    ) {
-        throw new Error('Missing required risk calculation inputs.');
-    }
-
-    // Validate positive numeric values
-    const values = [
-        riskAmount,
-        entryPrice,
-        stopLoss,
-        instrument.contract_size,
-        instrument.tick_size,
-        instrument.volume_step,
-        instrument.min_volume,
-        instrument.max_volume
-    ];
-
-    if (values.some(value => !Number.isFinite(Number(value)) || Number(value) <= 0)) {
-        throw new Error('All calculation values must be positive numbers.');
-    }
-
-    // Validate trade direction
-    const normalizedDirection = direction?.toUpperCase();
-
-    if (!['BUY', 'SELL'].includes(normalizedDirection)) {
-        throw new Error('Direction must be BUY or SELL.');
-    }
-
-    // Validate stop-loss position
-    if (
-        (normalizedDirection === 'BUY' && stopLoss >= entryPrice) ||
-        (normalizedDirection === 'SELL' && stopLoss <= entryPrice)
-    ) {
-        throw new Error('Stop loss is on the wrong side of the entry price.');
-    }
-
-    // This initial version supports quote-currency risk only
-    if (
-        accountCurrency &&
-        accountCurrency.toUpperCase() !== instrument.quote_currency.toUpperCase()
-    ) {
-        throw new Error(
-            'Account currency conversion is not supported yet. Account currency must match quote currency.'
-        );
-    }
-
-    // Calculate stop-loss distance
-    const stopLossDistance = Number(
-    Math.abs(entryPrice - stopLoss).toFixed(8)
-);
-
-    // Calculate tick value per standard lot
-    const tickValue = instrument.tick_value_quote_per_lot != null
-        ? Number(instrument.tick_value_quote_per_lot)
-        : Number(instrument.contract_size) * Number(instrument.tick_size);
-
-    if (!Number.isFinite(tickValue) || tickValue <= 0) {
-        throw new Error('Invalid instrument tick value.');
-    }
-
-    // Calculate number of ticks
-    const stopLossTicks = Number(
-    (stopLossDistance / Number(instrument.tick_size)).toFixed(4)
-);
-
-    // Calculate monetary risk for one standard lot
-    const riskPerLot = stopLossTicks * tickValue;
-
-    // Calculate raw lot size
-    const rawLotSize = Number(riskAmount) / riskPerLot;
-
-    // Round down to broker's volume step
-    const lotSize = roundDownToStep(
-        rawLotSize,
-        Number(instrument.volume_step)
-    );
-
-    // Validate minimum and maximum volume
-    if (lotSize < Number(instrument.min_volume)) {
-        throw new Error(
-            'Calculated lot size is below the minimum allowed volume.'
-        );
-    }
-
-    if (lotSize > Number(instrument.max_volume)) {
-        throw new Error(
-            'Calculated lot size exceeds the maximum allowed volume.'
-        );
-    }
-
-    // Calculate actual risk after volume adjustment
-    const actualRisk = lotSize * riskPerLot;
-
-    return {
-        riskAmount: Number(riskAmount),
-        stopLossDistance,
-        stopLossTicks,
-        riskPerLot,
-        lotSize,
-        actualRisk: Number(actualRisk.toFixed(2)),
-        quoteCurrency: instrument.quote_currency
-    };
-};
-
-// ==========================================
-// 3. CALCULATE RISK AMOUNT FROM LOT SIZE
-// ==========================================
-
-export const calculateRiskAmount = ({
-    lotSize,
-    entryPrice,
-    stopLoss,
-    direction,
-    instrument,
-    accountCurrency
-}) => {
-
-    // Validate required inputs
-    if (
-        !instrument ||
-        lotSize == null ||
+        riskAmount == null ||
         entryPrice == null ||
         stopLoss == null ||
         !instrument.contract_size ||
         !instrument.tick_size ||
         !instrument.volume_step ||
         !instrument.min_volume ||
-        !instrument.max_volume
+        !instrument.max_volume ||
+        !instrument.quote_currency
     ) {
         throw new Error('Missing required risk calculation inputs.');
     }
 
-    // Convert inputs to numbers
-    const volume = Number(lotSize);
+    const risk = Number(riskAmount);
     const entry = Number(entryPrice);
     const stop = Number(stopLoss);
     const contractSize = Number(instrument.contract_size);
@@ -180,16 +55,10 @@ export const calculateRiskAmount = ({
     const minVolume = Number(instrument.min_volume);
     const maxVolume = Number(instrument.max_volume);
 
-    // Validate positive numeric values
+    // Validate numeric values
     const values = [
-        volume,
-        entry,
-        stop,
-        contractSize,
-        tickSize,
-        volumeStep,
-        minVolume,
-        maxVolume
+        risk, entry, stop, contractSize,
+        tickSize, volumeStep, minVolume, maxVolume
     ];
 
     if (values.some(value => !Number.isFinite(value) || value <= 0)) {
@@ -211,26 +80,21 @@ export const calculateRiskAmount = ({
         throw new Error('Stop loss is on the wrong side of the entry price.');
     }
 
-    // Validate lot size limits
-    if (volume < minVolume || volume > maxVolume) {
-        throw new Error('Lot size is outside the allowed volume limits.');
-    }
+    const quoteCurrency = instrument.quote_currency.toUpperCase();
 
-    // Validate broker volume step
-    const stepUnits = volume / volumeStep;
+    const targetCurrency = (
+        accountCurrency || quoteCurrency
+    ).toUpperCase();
 
-    if (Math.abs(stepUnits - Math.round(stepUnits)) > 1e-8) {
-        throw new Error('Lot size does not match the broker volume step.');
-    }
+    // Determine currency conversion rate
+    let conversionRate = 1;
 
-    // Initial version: account currency must match quote currency
-    if (
-        accountCurrency &&
-        accountCurrency.toUpperCase() !== instrument.quote_currency.toUpperCase()
-    ) {
-        throw new Error(
-            'Account currency conversion is not supported yet. Account currency must match quote currency.'
-        );
+    if (targetCurrency !== quoteCurrency) {
+        conversionRate = Number(conversionRateToAccount);
+
+        if (!Number.isFinite(conversionRate) || conversionRate <= 0) {
+            throw new Error('A valid currency conversion rate is required.');
+        }
     }
 
     // Calculate stop-loss distance
@@ -238,7 +102,7 @@ export const calculateRiskAmount = ({
         Math.abs(entry - stop).toFixed(8)
     );
 
-    // Calculate tick value per standard lot
+    // Calculate tick value per standard lot in quote currency
     const tickValue = instrument.tick_value_quote_per_lot != null
         ? Number(instrument.tick_value_quote_per_lot)
         : contractSize * tickSize;
@@ -247,26 +111,190 @@ export const calculateRiskAmount = ({
         throw new Error('Invalid instrument tick value.');
     }
 
-    // Calculate stop-loss ticks
+    // Calculate number of stop-loss ticks
     const stopLossTicks = Number(
         (stopLossDistance / tickSize).toFixed(4)
     );
 
-    // Calculate risk for one standard lot
-    const riskPerLot = stopLossTicks * tickValue;
+    // Calculate risk per lot in quote currency
+    const riskPerLotQuote = stopLossTicks * tickValue;
 
-    // Calculate monetary risk for the entered lot size
-    const riskAmount = volume * riskPerLot;
+    // Convert risk per lot into account currency
+    const riskPerLotAccount = riskPerLotQuote * conversionRate;
+
+    // Calculate raw lot size
+    const rawLotSize = risk / riskPerLotAccount;
+
+    // Round down to broker volume step
+    const lotSize = roundDownToStep(
+        rawLotSize,
+        volumeStep
+    );
+
+    // Validate broker volume limits
+    if (lotSize < minVolume) {
+        throw new Error(
+            'Calculated lot size is below the minimum allowed volume.'
+        );
+    }
+
+    if (lotSize > maxVolume) {
+        throw new Error(
+            'Calculated lot size exceeds the maximum allowed volume.'
+        );
+    }
+
+    // Calculate actual risk after volume adjustment
+    const actualRisk = lotSize * riskPerLotAccount;
+
+    const actualRiskQuote = lotSize * riskPerLotQuote;
+
+    return {
+        riskAmount: Number(risk.toFixed(2)),
+        stopLossDistance,
+        stopLossTicks,
+
+        riskPerLotQuote: Number(riskPerLotQuote.toFixed(2)),
+        riskPerLot: Number(riskPerLotAccount.toFixed(2)),
+
+        lotSize,
+
+        actualRisk: Number(actualRisk.toFixed(2)),
+        actualRiskQuote: Number(actualRiskQuote.toFixed(2)),
+
+        quoteCurrency,
+        currency: targetCurrency,
+        conversionRate
+    };
+};
+
+// ==========================================
+// 3. CALCULATE RISK AMOUNT FROM LOT SIZE
+// ==========================================
+
+
+export const calculateRiskAmount = ({
+    lotSize,
+    entryPrice,
+    stopLoss,
+    direction,
+    instrument,
+    accountCurrency,
+    conversionRateToAccount
+}) => {
+
+    if (
+        !instrument ||
+        lotSize == null ||
+        entryPrice == null ||
+        stopLoss == null ||
+        !instrument.contract_size ||
+        !instrument.tick_size ||
+        !instrument.volume_step ||
+        !instrument.min_volume ||
+        !instrument.max_volume ||
+        !instrument.quote_currency
+    ) {
+        throw new Error('Missing required risk calculation inputs.');
+    }
+
+    const volume = Number(lotSize);
+    const entry = Number(entryPrice);
+    const stop = Number(stopLoss);
+    const contractSize = Number(instrument.contract_size);
+    const tickSize = Number(instrument.tick_size);
+    const volumeStep = Number(instrument.volume_step);
+    const minVolume = Number(instrument.min_volume);
+    const maxVolume = Number(instrument.max_volume);
+
+    const values = [
+        volume, entry, stop, contractSize,
+        tickSize, volumeStep, minVolume, maxVolume
+    ];
+
+    if (values.some(value => !Number.isFinite(value) || value <= 0)) {
+        throw new Error('All calculation values must be positive numbers.');
+    }
+
+    const normalizedDirection = direction?.toUpperCase();
+
+    if (!['BUY', 'SELL'].includes(normalizedDirection)) {
+        throw new Error('Direction must be BUY or SELL.');
+    }
+
+    if (
+        (normalizedDirection === 'BUY' && stop >= entry) ||
+        (normalizedDirection === 'SELL' && stop <= entry)
+    ) {
+        throw new Error('Stop loss is on the wrong side of the entry price.');
+    }
+
+    if (volume < minVolume || volume > maxVolume) {
+        throw new Error('Lot size is outside the allowed volume limits.');
+    }
+
+    const stepUnits = volume / volumeStep;
+
+    if (Math.abs(stepUnits - Math.round(stepUnits)) > 1e-8) {
+        throw new Error('Lot size does not match the broker volume step.');
+    }
+
+    const quoteCurrency = instrument.quote_currency.toUpperCase();
+    const targetCurrency = (
+        accountCurrency || quoteCurrency
+    ).toUpperCase();
+
+    let conversionRate = 1;
+
+    if (targetCurrency !== quoteCurrency) {
+        conversionRate = Number(conversionRateToAccount);
+
+        if (!Number.isFinite(conversionRate) || conversionRate <= 0) {
+            throw new Error('A valid currency conversion rate is required.');
+        }
+    }
+
+    const stopLossDistance = Number(
+        Math.abs(entry - stop).toFixed(8)
+    );
+
+    const tickValue = instrument.tick_value_quote_per_lot != null
+        ? Number(instrument.tick_value_quote_per_lot)
+        : contractSize * tickSize;
+
+    if (!Number.isFinite(tickValue) || tickValue <= 0) {
+        throw new Error('Invalid instrument tick value.');
+    }
+
+    const stopLossTicks = Number(
+        (stopLossDistance / tickSize).toFixed(4)
+    );
+
+    const riskPerLotQuote = stopLossTicks * tickValue;
+
+    const riskAmountQuote = volume * riskPerLotQuote;
+
+    const riskAmountAccount = riskAmountQuote * conversionRate;
 
     return {
         lotSize: volume,
         stopLossDistance,
         stopLossTicks,
-        riskPerLot: Number(riskPerLot.toFixed(2)),
-        riskAmount: Number(riskAmount.toFixed(2)),
-        quoteCurrency: instrument.quote_currency
+
+        riskPerLot: Number(
+            (riskPerLotQuote * conversionRate).toFixed(2)
+        ),
+
+        riskAmountQuote: Number(riskAmountQuote.toFixed(2)),
+        quoteCurrency,
+
+        riskAmount: Number(riskAmountAccount.toFixed(2)),
+        currency: targetCurrency,
+
+        conversionRate
     };
 };
+
 
 // ==========================================
 // 4. CALCULATE RISK-TO-REWARD RATIO

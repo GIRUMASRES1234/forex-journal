@@ -1,4 +1,3 @@
-
 import { calculateProfitLoss } from './riskCalculationService.js';
 
 const instrument = {
