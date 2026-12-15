@@ -1,4 +1,3 @@
-
 import { calculateRiskRewardRatio } from './riskCalculationService.js';
 
 const result = calculateRiskRewardRatio({

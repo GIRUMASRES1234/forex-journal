@@ -334,3 +334,110 @@ export const calculateRiskRewardRatio = ({
         riskRewardText: `1:${Number(ratio.toFixed(2))}`
     };
 };
+
+/**
+ * Calculate estimated profit or loss.
+ * Returns the result in the instrument's quote currency.
+ */
+
+
+/**
+ * Calculate profit or loss.
+ * Returns the result in the trader's account currency.
+ *
+ * conversionRateToAccount:
+ * Number of account currency units for 1 quote currency unit.
+ */
+
+export const calculateProfitLoss = ({
+    entryPrice,
+    exitPrice,
+    lotSize,
+    direction,
+    instrument,
+    accountCurrency,
+    conversionRateToAccount
+}) => {
+
+    // Validate instrument and inputs
+    if (
+        !instrument ||
+        entryPrice == null ||
+        exitPrice == null ||
+        lotSize == null ||
+        !instrument.contract_size ||
+        !instrument.quote_currency
+    ) {
+        throw new Error('Missing required profit/loss inputs.');
+    }
+
+    const entry = Number(entryPrice);
+    const exit = Number(exitPrice);
+    const volume = Number(lotSize);
+    const contractSize = Number(instrument.contract_size);
+
+    if (
+        [entry, exit, volume, contractSize].some(
+            value => !Number.isFinite(value) || value <= 0
+        )
+    ) {
+        throw new Error('All calculation values must be positive numbers.');
+    }
+
+    // Validate direction
+    const normalizedDirection = direction?.toUpperCase();
+
+    if (!['BUY', 'SELL'].includes(normalizedDirection)) {
+        throw new Error('Direction must be BUY or SELL.');
+    }
+
+    const quoteCurrency = instrument.quote_currency.toUpperCase();
+    const targetCurrency = (
+        accountCurrency || quoteCurrency
+    ).toUpperCase();
+
+    // Calculate price movement
+    const priceDifference = normalizedDirection === 'BUY'
+        ? exit - entry
+        : entry - exit;
+
+    // Calculate profit/loss in quote currency
+    const quoteProfitLoss =
+        priceDifference * contractSize * volume;
+
+    // Convert into account currency when necessary
+    let rate = 1;
+
+    if (targetCurrency !== quoteCurrency) {
+        rate = Number(conversionRateToAccount);
+
+        if (!Number.isFinite(rate) || rate <= 0) {
+            throw new Error(
+                'A valid conversion rate is required when account currency differs from quote currency.'
+            );
+        }
+    }
+
+    const accountProfitLoss = quoteProfitLoss * rate;
+
+    return {
+        entryPrice: entry,
+        exitPrice: exit,
+        lotSize: volume,
+        direction: normalizedDirection,
+
+        quoteProfitLoss: Number(quoteProfitLoss.toFixed(2)),
+        quoteCurrency,
+
+        profitLoss: Number(accountProfitLoss.toFixed(2)),
+        currency: targetCurrency,
+
+        conversionRate: rate,
+
+        result: accountProfitLoss > 0
+            ? 'WIN'
+            : accountProfitLoss < 0
+                ? 'LOSS'
+                : 'BREAKEVEN'
+    };
+};
