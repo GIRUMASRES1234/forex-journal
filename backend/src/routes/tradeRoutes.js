@@ -6,7 +6,8 @@ import {
     getTrades,
     getTradeById,
     updateTrade,
-    deleteTrade
+    deleteTrade,
+    closeTrade
 } from '../controllers/tradeController.js';
 
 import {
@@ -65,5 +66,5 @@ router.delete(
     deleteTrade,
    
 );
-
+router.patch('/:id/close', closeTrade);
 export default router;
