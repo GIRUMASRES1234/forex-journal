@@ -2,8 +2,6 @@
 
 A professional full-stack Forex Trading Journal mobile application.
 
-
-
 ### Mobile
 
 - Flutter
@@ -36,6 +34,7 @@ A professional full-stack Forex Trading Journal mobile application.
 
 ## Project Structure
 
+- frontend/
 - backend/
 - mobile/
 - database/
