@@ -77,9 +77,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/trades', tradeRoutes);
 app.use('/api/strategies', strategyRoutes);
 
-// ======================================
-// TRADE SCREENSHOT ROUTES
-// ======================================
+
 
 // Upload screenshots
 app.post(

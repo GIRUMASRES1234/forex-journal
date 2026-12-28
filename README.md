@@ -2,7 +2,7 @@
 
 A professional full-stack Forex Trading Journal mobile application.
 
-## Technology Stack
+
 
 ### Mobile
 

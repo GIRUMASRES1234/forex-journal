@@ -1,12 +1,9 @@
 
--- ==========================================
--- FOREX JOURNAL DATABASE
--- Migration: 001_create_tables.sql
--- ==========================================
+
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- 1. USERS
+--1. USERS
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
