@@ -313,7 +313,7 @@ class GlassTextField extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        color: const Color(0xFF9BA9C1).withValues(alpha: 0.20),
+        color: const Color.fromARGB(255, 162, 173, 193).withValues(alpha: 0.20),
         border: Border.all(
           color: const Color(0xFFB7C6DC).withValues(alpha: 0.42),
           width: 1.5,
@@ -337,7 +337,10 @@ class GlassTextField extends StatelessWidget {
         style: const TextStyle(color: Colors.white, fontSize: 16),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(color: Color(0xFFB6C1D1), fontSize: 16),
+          hintStyle: const TextStyle(
+            color: Color.fromARGB(255, 156, 161, 171),
+            fontSize: 16,
+          ),
           prefixIcon: Icon(icon, color: const Color(0xFFBCC9DB), size: 27),
           suffixIcon: suffix,
           filled: false,
@@ -382,13 +385,6 @@ class AuthPrimaryButton extends StatelessWidget {
           end: Alignment.centerRight,
           colors: [Color(0xFF078BFF), Color(0xFF0755F5), Color(0xFF3025ED)],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF087BFF).withValues(alpha: 0.48),
-            blurRadius: 24,
-            spreadRadius: 1,
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -396,7 +392,7 @@ class AuthPrimaryButton extends StatelessWidget {
           onTap: onPressed,
           borderRadius: BorderRadius.circular(40),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 15),
             child: Row(
               children: [
                 const Spacer(),

@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           'Sign in to continue',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFFBAC7D8),
+                            color: Color.fromARGB(255, 209, 219, 235),
                             fontSize: 17,
                             letterSpacing: 4,
                           ),

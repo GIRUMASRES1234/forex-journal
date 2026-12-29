@@ -19,7 +19,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  bool _acceptedTerms = false;
+  
 
   @override
   void dispose() {
@@ -33,13 +33,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _register() {
     if (!_formKey.currentState!.validate()) return;
 
-    if (!_acceptedTerms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the Terms & Conditions.')),
-      );
-      return;
-    }
-
+    
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
@@ -111,7 +105,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               return 'Full name is required.';
                             }
 
-                            if (value.trim().length < 2) {
+                            if (value.trim().length < 6) {
                               return 'Enter at least 2 characters.';
                             }
 
