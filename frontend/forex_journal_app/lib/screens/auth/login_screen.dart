@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../services/auth_service.dart';
 import 'auth_components.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final AuthService authService;
+
+  const LoginScreen({super.key, required this.authService});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -18,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -26,14 +30,42 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_isLoading) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Login details validated. API integration comes next.'),
-      ),
-    );
+    setState(() => _isLoading = true);
+
+    try {
+      final response = await widget.authService.login(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(response['message'] ?? 'Login successful.'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+
+      // JWT has been saved securely.
+      // Dashboard navigation will be added in the next stage.
+    } catch (error) {
+      if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red.shade700),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -55,12 +87,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Logo
                         const Center(child: TradingLogo(size: 125)),
 
                         const SizedBox(height: 65),
 
-                        // Heading
                         const Text(
                           'Welcome Back',
                           textAlign: TextAlign.center,
@@ -68,7 +98,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: Colors.white,
                             fontSize: 36,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: -0.8,
                           ),
                         ),
 
@@ -78,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           'Sign in to continue',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color.fromARGB(255, 209, 219, 235),
+                            color: Color(0xFFBAC7D8),
                             fontSize: 17,
                             letterSpacing: 4,
                           ),
@@ -86,24 +115,29 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         const SizedBox(height: 48),
 
-                        // Username / email
                         GlassTextField(
                           controller: _emailController,
-                          hint: 'Username or Email',
+                          hint: 'Email Address',
                           icon: Icons.person_outline_rounded,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
-                              return 'Username or email is required.';
+                              return 'Email is required.';
                             }
+
+                            if (!RegExp(
+                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                            ).hasMatch(value.trim())) {
+                              return 'Enter a valid email address.';
+                            }
+
                             return null;
                           },
                         ),
 
                         const SizedBox(height: 17),
 
-                        // Password
                         GlassTextField(
                           controller: _passwordController,
                           hint: 'Password',
@@ -134,7 +168,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         const SizedBox(height: 18),
 
-                        // Remember me / Forgot password
                         Row(
                           children: [
                             Checkbox(
@@ -183,12 +216,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         const SizedBox(height: 20),
 
-                        // Login button
-                        AuthPrimaryButton(label: 'Login', onPressed: _login),
+                        SizedBox(
+                          height: 66,
+                          child: _isLoading
+                              ? const Center(
+                                  child: CircularProgressIndicator(
+                                    color: AuthColors.lightBlue,
+                                  ),
+                                )
+                              : AuthPrimaryButton(
+                                  label: 'Login',
+                                  onPressed: _login,
+                                ),
+                        ),
 
                         const SizedBox(height: 30),
 
-                        // Registration navigation
                         Wrap(
                           alignment: WrapAlignment.center,
                           children: [
@@ -200,14 +243,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                             GestureDetector(
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const RegisterScreen(),
-                                  ),
-                                );
-                              },
+                              onTap: _isLoading
+                                  ? null
+                                  : () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => RegisterScreen(
+                                            authService: widget.authService,
+                                          ),
+                                        ),
+                                      );
+                                    },
                               child: const Text(
                                 'Sign Up',
                                 style: TextStyle(

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../services/auth_service.dart';
 import 'auth_components.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  final AuthService authService;
+
+  const RegisterScreen({super.key, required this.authService});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -19,7 +22,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  
+  bool _acceptedTerms = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -30,17 +34,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _register() {
+  Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
 
-    
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Registration details validated. API integration comes next.',
+    if (!_acceptedTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please accept the Terms & Conditions.')),
+      );
+      return;
+    }
+
+    if (_isLoading) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final response = await widget.authService.register(
+        fullName: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(response['message'] ?? 'Account created successfully.'),
+          backgroundColor: Colors.green.shade700,
         ),
-      ),
-    );
+      );
+
+      // The backend returned a JWT and the service saved it.
+      // Return to login until dashboard navigation is implemented.
+      Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+
+      final message = error.toString().replaceFirst('Exception: ', '');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red.shade700),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -62,12 +101,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Logo
                         const Center(child: TradingLogo(size: 115)),
 
                         const SizedBox(height: 35),
 
-                        // Heading
                         const Text(
                           'Create Account',
                           textAlign: TextAlign.center,
@@ -75,7 +112,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             color: Colors.white,
                             fontSize: 35,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: -0.8,
                           ),
                         ),
 
@@ -93,7 +129,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         const SizedBox(height: 35),
 
-                        // Full name
                         GlassTextField(
                           controller: _nameController,
                           hint: 'Full Name',
@@ -105,7 +140,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               return 'Full name is required.';
                             }
 
-                            if (value.trim().length < 6) {
+                            if (value.trim().length < 2) {
                               return 'Enter at least 2 characters.';
                             }
 
@@ -115,7 +150,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         const SizedBox(height: 16),
 
-                        // Email
                         GlassTextField(
                           controller: _emailController,
                           hint: 'Email Address',
@@ -141,7 +175,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         const SizedBox(height: 16),
 
-                        // Password
                         GlassTextField(
                           controller: _passwordController,
                           hint: 'Password',
@@ -176,7 +209,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         const SizedBox(height: 16),
 
-                        // Confirm password
                         GlassTextField(
                           controller: _confirmPasswordController,
                           hint: 'Confirm Password',
@@ -213,17 +245,96 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         const SizedBox(height: 15),
 
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Checkbox(
+                              value: _acceptedTerms,
+                              activeColor: AuthColors.blue,
+                              checkColor: Colors.white,
+                              side: const BorderSide(color: Color(0xFFB5C4D8)),
+                              onChanged: (value) {
+                                setState(() {
+                                  _acceptedTerms = value ?? false;
+                                });
+                              },
+                            ),
+
+                            Expanded(
+                              child: Wrap(
+                                children: [
+                                  const Text(
+                                    'I agree to the ',
+                                    style: TextStyle(
+                                      color: Color(0xFFBAC7D8),
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          backgroundColor: const Color(
+                                            0xFF172438,
+                                          ),
+                                          title: const Text(
+                                            'Terms & Conditions',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          content: const Text(
+                                            'Your Terms & Conditions will be '
+                                            'displayed here. Add your actual '
+                                            'terms before publishing.',
+                                            style: TextStyle(
+                                              color: AuthColors.muted,
+                                            ),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context),
+                                              child: const Text('Close'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                    child: const Text(
+                                      'Terms & Conditions',
+                                      style: TextStyle(
+                                        color: AuthColors.lightBlue,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+
                         const SizedBox(height: 15),
 
-                        // Register button
-                        AuthPrimaryButton(
-                          label: 'Register',
-                          onPressed: _register,
+                        SizedBox(
+                          height: 66,
+                          child: _isLoading
+                              ? const Center(
+                                  child: CircularProgressIndicator(
+                                    color: AuthColors.lightBlue,
+                                  ),
+                                )
+                              : AuthPrimaryButton(
+                                  label: 'Register',
+                                  onPressed: _register,
+                                ),
                         ),
 
                         const SizedBox(height: 25),
 
-                        // Login navigation
                         Wrap(
                           alignment: WrapAlignment.center,
                           children: [
@@ -235,7 +346,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ),
                             GestureDetector(
-                              onTap: () => Navigator.pop(context),
+                              onTap: _isLoading
+                                  ? null
+                                  : () => Navigator.pop(context),
                               child: const Text(
                                 'Sign In',
                                 style: TextStyle(

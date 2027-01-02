@@ -1,15 +1,30 @@
 import 'package:flutter/material.dart';
 
 import 'screens/auth/login_screen.dart';
+import 'services/api_client.dart';
+import 'services/auth_service.dart';
+import 'services/token_storage.dart';
 import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ForexJournalApp());
+
+  final tokenStorage = TokenStorage();
+
+  final apiClient = ApiClient(tokenStorage);
+
+  final authService = AuthService(
+    apiClient: apiClient,
+    tokenStorage: tokenStorage,
+  );
+
+  runApp(ForexJournalApp(authService: authService));
 }
 
 class ForexJournalApp extends StatelessWidget {
-  const ForexJournalApp({super.key});
+  final AuthService authService;
+
+  const ForexJournalApp({super.key, required this.authService});
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +32,7 @@ class ForexJournalApp extends StatelessWidget {
       title: 'Forex Journal',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const LoginScreen(),
+      home: LoginScreen(authService: authService),
     );
   }
 }
